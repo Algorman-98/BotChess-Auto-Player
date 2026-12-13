@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BotChess Auto</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="mark" aria-hidden="true">♞</div>
+      <div>
+        <h1>BotChess Auto</h1>
+        <p>Stockfish-powered bot player</p>
+      </div>
+      <span class="version">v1.1</span>
+    </header>
+
+    <section class="status-card">
+      <div class="status-line">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">Checking this tab…</span>
+      </div>
+      <p id="detailText">Open a Chess.com computer game to begin.</p>
+    </section>
+
+    <button id="toggleButton" class="primary" disabled>Start auto-play</button>
+
+    <section class="settings">
+      <div class="section-title">Engine settings</div>
+      <label class="setting-row" for="depthSelect">
+        <span><b>Thinking strength</b><small>Higher depth takes longer</small></span>
+        <select id="depthSelect">
+          <option value="8">Quick · depth 8</option>
+          <option value="10">Casual · depth 10</option>
+          <option value="12" selected>Balanced · depth 12</option>
+          <option value="14">Strong · depth 14</option>
+          <option value="16">Maximum · depth 16</option>
+        </select>
+      </label>
+      <label class="setting-row" for="delaySelect">
+        <span><b>Move delay</b><small>Pause before playing a move</small></span>
+        <select id="delaySelect">
+          <option value="0">Instant</option>
+          <option value="700">0.7 seconds</option>
+          <option value="1200" selected>1.2 seconds</option>
+          <option value="2000">2 seconds</option>
+          <option value="3000">3 seconds</option>
+        </select>
+      </label>
+    </section>
+
+    <div class="notice">
+      <b>Bot games only.</b> Automation is hard-locked to Chess.com’s <code>/play/computer</code> and <code>/play/bots</code> routes. It will not activate on live, daily, tournament, or club games.
+    </div>
+
+    <footer>
+      <span>Runs locally · No account data sent</span>
+      <a href="README.md" target="_blank">Help</a>
+    </footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
