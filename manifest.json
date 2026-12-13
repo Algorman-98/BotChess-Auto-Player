@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "BotChess Auto Player",
+  "version": "1.1.0",
+  "description": "Local Stockfish auto-player for Chess.com computer and bot games.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "storage", "offscreen"],
+  "host_permissions": ["https://www.chess.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "BotChess Auto Player",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.chess.com/play/computer*", "https://www.chess.com/play/bots*"],
+      "js": ["page-bridge.js"],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://www.chess.com/play/computer*", "https://www.chess.com/play/bots*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}
