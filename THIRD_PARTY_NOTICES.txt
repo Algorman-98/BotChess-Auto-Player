@@ -1,0 +1,7 @@
+Stockfish.js
+-----------
+This extension optionally downloads and runs Stockfish.js 19.0.2 Lite, single-threaded WebAssembly build.
+Copyright and license: GNU General Public License v3.0 (GPL-3.0).
+Upstream source and license: https://github.com/nmrugg/stockfish.js
+Release: https://github.com/nmrugg/stockfish.js/releases/tag/v19.0.2
+The Stockfish engine files are not included in this repository; setup.bat downloads them directly from the upstream release.
