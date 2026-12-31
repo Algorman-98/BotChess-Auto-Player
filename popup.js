@@ -1,82 +1,37 @@
-const $ = id => document.getElementById(id);
-let activeTabId = null;
-let pageAllowed = false;
-
-async function getTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  return tab;
+const $=id=>document.getElementById(id);
+let activeTabId=null,pageAllowed=false,autoEnabled=false;
+async function activeTab(){const [tab]=await chrome.tabs.query({active:true,currentWindow:true});return tab;}
+function status(text,kind='neutral'){$('statusText').textContent=text;$('statusDot').className='dot '+kind;}
+async function refresh(){
+ try{
+  const tab=await activeTab();activeTabId=tab?.id??null;
+  const url=new URL(tab?.url||'https://invalid.local');
+  const botRoute=url.hostname==='www.chess.com'&&/^\/play\/(computer|bots)(\/|$)/i.test(url.pathname);
+  pageAllowed=botRoute;$('toggleButton').disabled=!botRoute;
+  if(!botRoute){$('toggleButton').textContent='Auto-play unavailable on this page';status('Universal coach ready','good');$('detailText').textContent='Paste a FEN from this chess site to get a Stockfish recommendation.';return;}
+  const info=await chrome.tabs.sendMessage(activeTabId,{type:'GET_STATUS'});
+  autoEnabled=!!info.enabled;$('toggleButton').textContent=autoEnabled?'Pause auto-play':'Start auto-play';
+  $('toggleButton').classList.toggle('running',autoEnabled);
+  status('Chess.com bot page detected',autoEnabled?'good':'neutral');$('detailText').textContent='Coach mode and bot-only auto-play are available.';
+ }catch(e){pageAllowed=false;$('toggleButton').disabled=true;status('Page script not ready','warn');$('detailText').textContent='Refresh the page after installing or updating the extension.';}
 }
-async function sendToTab(message) {
-  if (activeTabId == null) throw new Error('No active tab.');
-  return chrome.tabs.sendMessage(activeTabId, message);
+async function saveSettings(){
+ const settings={depth:Number($('depthSelect').value),delay:Number($('delaySelect').value)};
+ await chrome.storage.local.set({settings});
+ if(activeTabId!==null)chrome.tabs.sendMessage(activeTabId,{type:'UPDATE_SETTINGS',settings}).catch(()=>{});
 }
-function setStatus(text, kind = 'neutral') {
-  $('statusText').textContent = text;
-  $('statusDot').className = `dot ${kind}`;
-}
-function setAvailable(allowed, hasBoard, enabled) {
-  pageAllowed = allowed;
-  $('toggleButton').disabled = !allowed;
-  $('toggleButton').textContent = enabled ? 'Pause auto-play' : 'Start auto-play';
-  $('toggleButton').classList.toggle('running', !!enabled);
-  if (!allowed) {
-    setStatus('Not a supported bot page', 'bad');
-    $('detailText').textContent = 'Open Chess.com → Play → Computer or Bots. Human/live games are not supported.';
-  } else if (!hasBoard) {
-    setStatus('Waiting for board', 'warn');
-    $('detailText').textContent = 'Open a computer/bot game and wait for the board to appear.';
-  }
-}
-
-async function refresh() {
-  try {
-    const tab = await getTab();
-    activeTabId = tab?.id ?? null;
-    const url = new URL(tab?.url || 'https://invalid.local');
-    const allowed = url.hostname === 'www.chess.com' && /^\/play\/(computer|bots)(\/|$)/i.test(url.pathname);
-    if (!allowed) {
-      setAvailable(false, false, false);
-      return;
-    }
-    const result = await sendToTab({ type: 'GET_STATUS' });
-    setAvailable(true, result.boardFound, result.enabled);
-    if (result.boardFound) {
-      setStatus(result.enabled ? 'Auto-play is running' : 'Board ready', result.enabled ? 'good' : 'neutral');
-      $('detailText').textContent = result.status;
-    }
-  } catch (_) {
-    setAvailable(false, false, false);
-    setStatus('Refresh the Chess.com bot tab', 'warn');
-    $('detailText').textContent = 'The extension content script is not ready yet. Refresh the bot game tab and reopen this popup.';
-  }
-}
-
-$('toggleButton').addEventListener('click', async () => {
-  if (!pageAllowed) return;
-  $('toggleButton').disabled = true;
-  try {
-    const current = await sendToTab({ type: 'GET_STATUS' });
-    const result = await sendToTab({ type: 'SET_AUTOPLAY', enabled: !current.enabled });
-    await refresh();
-    $('detailText').textContent = result.status;
-  } catch (error) {
-    setStatus('Could not contact the game tab', 'bad');
-    $('detailText').textContent = error.message;
-  } finally {
-    $('toggleButton').disabled = !pageAllowed;
-  }
+$('depthSelect').addEventListener('change',saveSettings);$('delaySelect').addEventListener('change',saveSettings);
+chrome.storage.local.get(['settings'],({settings})=>{if(!settings)return;if($('depthSelect').querySelector('option[value="'+settings.depth+'"]'))$('depthSelect').value=settings.depth;if($('delaySelect').querySelector('option[value="'+settings.delay+'"]'))$('delaySelect').value=settings.delay;});
+$('analyzeButton').addEventListener('click',async()=>{
+ const fen=$('fenInput').value.trim();
+ if(!fen){status('Paste a FEN first','warn');return;}
+ if(!activeTabId){status('No active tab','bad');return;}
+ try{await chrome.tabs.sendMessage(activeTabId,{type:'COACH_ANALYZE_FEN',fen});status('Analysis started','good');$('detailText').textContent='The result will appear in a small panel on the webpage.';}
+ catch(e){status('Could not start analysis','bad');$('detailText').textContent='Refresh this page and try again. '+e.message;}
 });
-
-async function saveSettings() {
-  const settings = { depth: Number($('depthSelect').value), delay: Number($('delaySelect').value) };
-  await chrome.storage.local.set({ settings });
-  if (activeTabId != null) chrome.tabs.sendMessage(activeTabId, { type: 'UPDATE_SETTINGS', settings }).catch(() => {});
-}
-$('depthSelect').addEventListener('change', saveSettings);
-$('delaySelect').addEventListener('change', saveSettings);
-chrome.storage.local.get(['settings'], ({ settings }) => {
-  if (!settings) return;
-  if ($('depthSelect').querySelector(`option[value="${settings.depth}"]`)) $('depthSelect').value = settings.depth;
-  if ($('delaySelect').querySelector(`option[value="${settings.delay}"]`)) $('delaySelect').value = settings.delay;
+$('toggleButton').addEventListener('click',async()=>{
+ if(!pageAllowed||activeTabId===null)return;
+ try{const result=await chrome.tabs.sendMessage(activeTabId,{type:'SET_AUTOPLAY',enabled:!autoEnabled});autoEnabled=!!result.enabled;await refresh();}
+ catch(e){status('Could not toggle auto-play','bad');$('detailText').textContent=e.message;}
 });
 refresh();
